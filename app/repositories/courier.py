@@ -1,0 +1,22 @@
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import Courier
+
+
+async def create(session: AsyncSession, name: str, status: str) -> Courier:
+    courier = Courier(name=name, status=status)
+    session.add(courier)
+    await session.flush()
+    return courier
+
+async def get_by_id(session: AsyncSession, courier_id: int) -> Courier | None:
+    return await session.get(Courier, courier_id)
+
+async def get_all(session: AsyncSession) -> list[Courier]:
+    couriers = await session.execute(select(Courier).order_by(Courier.id))
+    return list(couriers.scalars().all())
+
+async def find_available(session: AsyncSession) -> Courier | None:
+    result = await session.execute(select(Courier).where(Courier.status == "available").limit(1))
+    return result.scalars().first()
