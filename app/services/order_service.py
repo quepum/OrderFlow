@@ -1,0 +1,118 @@
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.exceptions import ConflictError, NotFoundError
+from app.models import Order
+from app.repositories import courier as courier_repo
+from app.repositories import order as order_repo
+from app.repositories import order_event as event_repo
+from app.schemas.enums import CourierStatus, OrderEventType, OrderStatus
+from app.services.state_machine import ensure_transition
+
+
+class OrderService:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def _get_order(self, order_id: int) -> Order:
+        order = await order_repo.get_by_id(self.session, order_id)
+        if order is None:
+            raise NotFoundError("Order not found")
+        return order
+
+    async def _add_event(
+        self,
+        order_id: int,
+        event_type: OrderEventType,
+        payload: dict | None = None,
+    ) -> None:
+        await event_repo.create(
+            self.session,
+            order_id,
+            event_type.value,
+            payload,
+        )
+
+    async def _commit_and_refresh(self, order: Order) -> Order:
+        await self.session.commit()
+        await self.session.refresh(order)
+        return order
+
+    async def create(self, title: str) -> Order:
+        order = await order_repo.create(self.session, title)
+        await self._add_event(order.id, OrderEventType.order_created)
+        return await self._commit_and_refresh(order)
+
+    async def get_by_id(self, order_id: int) -> Order:
+        return await self._get_order(order_id)
+
+    async def get_all(self) -> list[Order]:
+        return await order_repo.get_all(self.session)
+
+    async def get_events(self, order_id: int):
+        await self._get_order(order_id)
+        return await event_repo.list_by_order(self.session, order_id)
+
+    async def assign(self, order_id: int) -> Order:
+        order = await self._get_order(order_id)
+
+        if order.status not in (
+            OrderStatus.created.value,
+            OrderStatus.searching_courier.value,
+        ):
+            raise ConflictError("Order is not available for assignment")
+
+        courier = await courier_repo.find_available(self.session)
+        if courier is None:
+            raise ConflictError("No available courier")
+
+        if order.status == OrderStatus.created.value:
+            ensure_transition(order.status, OrderStatus.searching_courier)
+            order.status = OrderStatus.searching_courier.value
+            await self._add_event(order.id, OrderEventType.search_started)
+
+        ensure_transition(order.status, OrderStatus.assigned)
+        order.status = OrderStatus.assigned.value
+        order.courier_id = courier.id
+        courier.status = CourierStatus.busy.value
+
+        await self._add_event(
+            order.id,
+            OrderEventType.courier_assigned,
+            {"courier_id": courier.id},
+        )
+        return await self._commit_and_refresh(order)
+
+    async def accept(self, order_id: int) -> Order:
+        order = await self._get_order(order_id)
+        ensure_transition(order.status, OrderStatus.accepted)
+
+        order.status = OrderStatus.accepted.value
+        await self._add_event(order.id, OrderEventType.order_accepted)
+        return await self._commit_and_refresh(order)
+
+    async def complete(self, order_id: int) -> Order:
+        order = await self._get_order(order_id)
+        ensure_transition(order.status, OrderStatus.completed)
+
+        if order.courier_id is not None:
+            courier = await courier_repo.get_by_id(self.session, order.courier_id)
+            if courier is not None:
+                courier.status = CourierStatus.available.value
+
+        order.status = OrderStatus.completed.value
+        await self._add_event(order.id, OrderEventType.order_completed)
+        return await self._commit_and_refresh(order)
+
+    async def cancel(self, order_id: int) -> Order:
+        order = await self._get_order(order_id)
+        ensure_transition(order.status, OrderStatus.cancelled)
+
+        if order.courier_id is not None:
+            courier = await courier_repo.get_by_id(self.session, order.courier_id)
+            if courier is not None:
+                courier.status = CourierStatus.available.value
+            order.courier_id = None
+
+        order.status = OrderStatus.cancelled.value
+        await self._add_event(order.id, OrderEventType.order_cancelled)
+        return await self._commit_and_refresh(order)

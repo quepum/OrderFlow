@@ -7,7 +7,7 @@ from app.models.base import Base
 class Order(Base):
     __tablename__ = "orders"
     __table_args__ = (
-        CheckConstraint("status IN ('created', 'assigned', 'cancelled', 'completed')", name="ck_order_status"),
+        CheckConstraint("status IN ('created', 'assigned', 'cancelled', 'completed', 'accepted', 'searching_courier')", name="ck_order_status"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
