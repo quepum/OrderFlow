@@ -53,7 +53,9 @@ class OrderService:
         return await event_repo.list_by_order(self.session, order_id)
 
     async def assign(self, order_id: int) -> Order:
-        order = await self._get_order(order_id)
+        order = await order_repo.get_by_id_for_update(self.session, order_id)
+        if order is None:
+            raise NotFoundError("Order not found")
 
         if order.status not in (
             OrderStatus.created.value,
@@ -61,7 +63,7 @@ class OrderService:
         ):
             raise ConflictError("Order is not available for assignment")
 
-        courier = await courier_repo.find_available(self.session)
+        courier = await courier_repo.find_available_for_update(self.session)
         if courier is None:
             raise ConflictError("No available courier")
 
