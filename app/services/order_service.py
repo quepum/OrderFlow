@@ -1,8 +1,16 @@
-from idlelib.window import add_windows_to_menu
+import secrets
 
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import ConflictError, NotFoundError, ForbiddenError
+from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
+from app.core.redis import (
+    COURIER_LOCK_TTL_SECONDS,
+    courier_lock_key,
+    courier_online_key,
+    release_lock,
+)
 from app.models import Courier, Order, OrderEvent
 from app.repositories import courier as courier_repo
 from app.repositories import order as order_repo
@@ -64,7 +72,11 @@ class OrderService:
         await self._get_order(order_id)
         return await event_repo.list_by_order(self.session, order_id)
 
-    async def assign(self, order_id: int) -> Order:
+    async def assign(
+        self,
+        order_id: int,
+        redis: Redis | None = None,
+    ) -> Order:
         order = await order_repo.get_by_id_for_update(self.session, order_id)
         if order is None:
             raise NotFoundError("Order not found")
@@ -79,22 +91,59 @@ class OrderService:
         if courier is None:
             raise ConflictError("No available courier")
 
-        if order.status == OrderStatus.created.value:
-            ensure_transition(order.status, OrderStatus.searching_courier)
-            order.status = OrderStatus.searching_courier.value
-            await self._add_event(order.id, OrderEventType.search_started)
+        # Redis is an auxiliary check: if it is down, Postgres remains
+        # the source of truth and the assignment is allowed.
+        if redis is not None:
+            try:
+                online = await redis.exists(courier_online_key(courier.id))
+            except RedisError:
+                online = True
+            if not online:
+                raise ConflictError("No online courier")
 
-        ensure_transition(current=order.status, target=OrderStatus.assigned)
-        order.status = OrderStatus.assigned.value
-        order.courier_id = courier.id
-        courier.status = CourierStatus.busy.value
+        lock_key = courier_lock_key(courier.id)
+        lock_token = secrets.token_urlsafe(16)
+        lock_acquired = False
 
-        await self._add_event(
-            order.id,
-            OrderEventType.courier_assigned,
-            {"courier_id": courier.id},
-        )
-        return await self._commit_and_refresh(order)
+        if redis is not None:
+            try:
+                acquired = await redis.set(
+                    lock_key,
+                    lock_token,
+                    nx=True,
+                    ex=COURIER_LOCK_TTL_SECONDS,
+                )
+            except RedisError:
+                # Redis is down: degrade to Postgres row locks only.
+                acquired = None
+            else:
+                if not acquired:
+                    raise ConflictError("Courier is locked")
+                lock_acquired = True
+
+        try:
+            if order.status == OrderStatus.created.value:
+                ensure_transition(order.status, OrderStatus.searching_courier)
+                order.status = OrderStatus.searching_courier.value
+                await self._add_event(order.id, OrderEventType.search_started)
+
+            ensure_transition(current=order.status, target=OrderStatus.assigned)
+            order.status = OrderStatus.assigned.value
+            order.courier_id = courier.id
+            courier.status = CourierStatus.busy.value
+
+            await self._add_event(
+                order.id,
+                OrderEventType.courier_assigned,
+                {"courier_id": courier.id},
+            )
+            return await self._commit_and_refresh(order)
+        finally:
+            if lock_acquired and redis is not None:
+                try:
+                    await release_lock(redis, lock_key, lock_token)
+                except RedisError:
+                    pass
 
     async def accept(self, order_id: int, user_id: int) -> Order:
         order = await self._get_order(order_id)

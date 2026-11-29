@@ -15,3 +15,7 @@ class AuthenticationError(DomainError):
 
 class ForbiddenError(DomainError):
     ...
+
+
+class ServiceUnavailableError(DomainError):
+    ...

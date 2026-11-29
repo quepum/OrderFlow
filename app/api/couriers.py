@@ -1,6 +1,7 @@
-from fastapi import APIRouter, status, Depends
+from fastapi import APIRouter, Depends, Response, status
+from redis.asyncio import Redis
 
-from app.api.deps import get_courier_service, require_role
+from app.api.deps import get_courier_service, get_redis, require_role
 from app.models import User
 from app.schemas.courier import CourierCreate, CourierRead
 from app.schemas.enums import UserRole
@@ -23,6 +24,25 @@ async def get_all(
 ) -> list[CourierRead]:
     couriers_lst = await service.get_all()
     return [CourierRead.model_validate(c) for c in couriers_lst]
+
+@router.post("/me/heartbeat", status_code=status.HTTP_204_NO_CONTENT)
+async def heartbeat(
+        service: CourierService = Depends(get_courier_service),
+        current_user: User = Depends(require_role(UserRole.courier)),
+        redis: Redis = Depends(get_redis),
+) -> Response:
+    await service.heartbeat(current_user.id, redis)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/available", response_model=list[CourierRead])
+async def get_available(
+        service: CourierService = Depends(get_courier_service),
+        _: User = Depends(require_role(UserRole.admin, UserRole.manager)),
+        redis: Redis = Depends(get_redis),
+) -> list[CourierRead]:
+    return await service.get_available(redis)
+
 
 @router.get("/{courier_id}", response_model=CourierRead)
 async def get_by_id(

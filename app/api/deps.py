@@ -1,5 +1,6 @@
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import OAuth2PasswordBearer
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AuthenticationError, ForbiddenError
@@ -23,6 +24,10 @@ def get_order_service(session: AsyncSession = Depends(get_session)) -> OrderServ
 
 def get_auth_service(session: AsyncSession = Depends(get_session)) -> AuthService:
     return AuthService(session)
+
+
+def get_redis(request: Request) -> Redis:
+    return request.app.state.redis
 
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, status, Depends
+from redis.asyncio import Redis
 
-from app.api.deps import get_order_service, require_role
+from app.api.deps import get_order_service, get_redis, require_role
 from app.models import User
 from app.schemas.enums import UserRole
 from app.schemas.order import OrderCreate, OrderRead, OrderEventResponse
@@ -49,9 +50,10 @@ async def get_by_id(
 async def assign(
         order_id: int,
         service: OrderService = Depends(get_order_service),
-        _: User = Depends(require_role(UserRole.manager, UserRole.admin))
+        _: User = Depends(require_role(UserRole.manager, UserRole.admin)),
+        redis: Redis = Depends(get_redis),
 ) -> OrderRead:
-    order = await service.assign(order_id)
+    order = await service.assign(order_id, redis)
     return OrderRead.model_validate(order)
 
 

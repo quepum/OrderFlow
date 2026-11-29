@@ -17,6 +17,13 @@ async def get_all(session: AsyncSession) -> list[Courier]:
     couriers = await session.execute(select(Courier).order_by(Courier.id))
     return list(couriers.scalars().all())
 
+
+async def get_available(session: AsyncSession) -> list[Courier]:
+    result = await session.execute(
+        select(Courier).where(Courier.status == "available").order_by(Courier.id)
+    )
+    return list(result.scalars().all())
+
 async def find_available_for_update(session: AsyncSession) -> Courier | None:
     result = await session.execute(select(Courier).where(Courier.status == "available").order_by(Courier.id).limit(1).with_for_update(skip_locked=True))
     return result.scalars().first()

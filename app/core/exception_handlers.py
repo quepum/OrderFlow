@@ -3,7 +3,13 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import InvalidRequestError
 from starlette.responses import JSONResponse
 
-from app.core.exceptions import NotFoundError, ConflictError, AuthenticationError, ForbiddenError
+from app.core.exceptions import (
+    AuthenticationError,
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ServiceUnavailableError,
+)
 
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -26,3 +32,9 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(ForbiddenError)
     async def forbidden_error(request: Request, exception: ForbiddenError) -> JSONResponse:
         return JSONResponse(status_code=403, content={"detail": str(exception)})
+
+    @app.exception_handler(ServiceUnavailableError)
+    async def service_unavailable_error(
+        request: Request, exception: ServiceUnavailableError
+    ) -> JSONResponse:
+        return JSONResponse(status_code=503, content={"detail": str(exception)})
