@@ -3,8 +3,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import AuthenticationError, ConflictError
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models import User
+from app.repositories import courier as courier_repo
 from app.repositories import user as user_repo
-from app.schemas.enums import UserRole
+from app.schemas.enums import CourierStatus, UserRole
 
 
 class AuthService:
@@ -16,7 +17,18 @@ class AuthService:
         if user:
             raise ConflictError("User with this email already exists")
 
-        created_user = await user_repo.create(session=self.session, email=email, hashed_password=hash_password(password), role=UserRole.courier.value)
+        created_user = await user_repo.create(
+            session=self.session,
+            email=email,
+            hashed_password=hash_password(password),
+            role=UserRole.courier.value,
+        )
+        await courier_repo.create(
+            self.session,
+            name=email,
+            status=CourierStatus.available.value,
+            user_id=created_user.id,
+        )
         await self.session.commit()
         await self.session.refresh(created_user)
         return created_user

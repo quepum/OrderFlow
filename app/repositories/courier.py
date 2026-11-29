@@ -4,8 +4,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Courier
 
 
-async def create(session: AsyncSession, name: str, status: str) -> Courier:
-    courier = Courier(name=name, status=status)
+async def create(
+    session: AsyncSession,
+    name: str,
+    status: str,
+    user_id: int | None = None,
+) -> Courier:
+    courier = Courier(name=name, status=status, user_id=user_id)
     session.add(courier)
     await session.flush()
     return courier
