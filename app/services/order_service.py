@@ -33,7 +33,7 @@ class OrderService:
         self,
         order_id: int,
         event_type: OrderEventType,
-        payload: dict | None = None,
+        payload: dict[str, object] | None = None,
     ) -> None:
         await event_repo.create(
             self.session,

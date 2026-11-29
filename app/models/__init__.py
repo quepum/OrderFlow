@@ -8,7 +8,7 @@ __all__ = [
     "Base",
     "Courier",
     "Order",
-    "User",
-    "OrderEvent"
+    "OrderEvent",
+    "User"
 ]
 

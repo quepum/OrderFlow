@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 
 from app.broker.events import ORDER_CREATED_QUEUE, OrderCreatedEvent
 from app.core.config import settings
@@ -14,8 +15,8 @@ class RabbitMQBroker:
     """
 
     def __init__(self) -> None:
-        self._connection = None
-        self._channel = None
+        self._connection: Any = None
+        self._channel: Any = None
 
     async def connect(self) -> None:
         try:

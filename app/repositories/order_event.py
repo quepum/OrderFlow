@@ -8,7 +8,7 @@ async def create(
     session: AsyncSession,
     order_id: int,
     event_type: str,
-    payload: dict | None = None,
+    payload: dict[str, object] | None = None,
 ) -> OrderEvent:
     event = OrderEvent(
         order_id=order_id,

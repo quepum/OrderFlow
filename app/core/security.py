@@ -1,4 +1,5 @@
-from datetime import timedelta, timezone, datetime
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import jwt
 from pwdlib import PasswordHash
@@ -20,7 +21,7 @@ def verify_password(password: str, hashed_password: str) -> bool:
         return False
 
 def create_access_token(subject: str | int, expires_delta: timedelta | None = None) -> str:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if expires_delta:
         expire = expires_delta + now
     else:
@@ -29,7 +30,7 @@ def create_access_token(subject: str | int, expires_delta: timedelta | None = No
     payload = {"sub": str(subject), "iat": now, "exp": expire}
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
-def decode_access_token(token: str) -> dict:
+def decode_access_token(token: str) -> dict[str, Any]:
     try:
         payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm], options={"require": ["exp", "sub"]})
         return payload

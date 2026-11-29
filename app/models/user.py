@@ -1,7 +1,8 @@
 from sqlalchemy import String
-from sqlalchemy.orm import mapped_column, Mapped
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
+
 
 class User(Base):
     __tablename__ = "users"

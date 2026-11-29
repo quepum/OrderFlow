@@ -3203,9 +3203,9 @@ multidict = ">=4.0"
 propcache = ">=0.2.1"
 
 [extras]
-dev = ["httpx", "mypy", "pytest", "ruff"]
+dev = ["httpx", "mypy", "pytest", "pytest-asyncio", "ruff"]
 
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<4"
-content-hash = "4b7f60300c0a97501cb9eef8b5f52d2e819b48d89eb3f03537d1ab11bcc716a5"
+content-hash = "e15fead7058c4a7b5e8de695031815cf84f4c3cd5c773bd1c52f83011bcad8c6"

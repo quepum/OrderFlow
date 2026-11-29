@@ -2,6 +2,7 @@ import asyncio
 import logging
 
 import aio_pika
+from aio_pika.abc import AbstractIncomingMessage
 from redis.asyncio import Redis
 
 from app.broker.events import ORDER_CREATED_QUEUE, OrderCreatedEvent
@@ -16,7 +17,10 @@ from app.services.order_service import OrderService
 logger = logging.getLogger(__name__)
 
 
-async def handle_message(message, redis: Redis) -> None:
+async def handle_message(
+    message: AbstractIncomingMessage,
+    redis: Redis,
+) -> None:
     async with message.process(requeue=False):
         event = OrderCreatedEvent.model_validate_json(message.body)
 

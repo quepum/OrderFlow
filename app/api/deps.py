@@ -1,3 +1,6 @@
+from collections.abc import Awaitable, Callable
+from typing import cast
+
 from fastapi import Depends, Request
 from fastapi.security import OAuth2PasswordBearer
 from redis.asyncio import Redis
@@ -28,11 +31,11 @@ def get_auth_service(session: AsyncSession = Depends(get_session)) -> AuthServic
 
 
 def get_redis(request: Request) -> Redis:
-    return request.app.state.redis
+    return cast(Redis, request.app.state.redis)
 
 
 def get_broker(request: Request) -> RabbitMQBroker | None:
-    return request.app.state.broker
+    return cast(RabbitMQBroker | None, request.app.state.broker)
 
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
@@ -60,7 +63,9 @@ async def get_current_user(
     return user
 
 
-def require_role(*roles: UserRole):
+def require_role(
+    *roles: UserRole,
+) -> Callable[..., Awaitable[User]]:
     allowed = {role.value for role in roles}
 
     async def role_checker(

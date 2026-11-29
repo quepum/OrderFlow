@@ -6,6 +6,7 @@ from app.models import User
 from app.schemas.courier import CourierCreate, CourierRead
 from app.schemas.enums import UserRole
 from app.services.courier_service import CourierService
+
 router = APIRouter(prefix="/couriers", tags=["couriers"])
 
 @router.post("", response_model=CourierRead, status_code=status.HTTP_201_CREATED)

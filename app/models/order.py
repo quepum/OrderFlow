@@ -1,4 +1,4 @@
-from sqlalchemy import CheckConstraint, String, ForeignKey
+from sqlalchemy import CheckConstraint, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base

@@ -1,7 +1,6 @@
 from app.core.exceptions import InvalidTransitionError
 from app.schemas.enums import OrderStatus
 
-
 ALLOWED_TRANSITIONS: dict[OrderStatus, set[OrderStatus]] = {
     OrderStatus.created: {OrderStatus.searching_courier, OrderStatus.cancelled},
     OrderStatus.searching_courier: {OrderStatus.assigned, OrderStatus.cancelled},

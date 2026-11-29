@@ -1,13 +1,13 @@
 import logging
 
-from fastapi import APIRouter, status, Depends
+from fastapi import APIRouter, Depends, status
 from redis.asyncio import Redis
 
 from app.api.deps import get_broker, get_order_service, get_redis, require_role
 from app.broker.rabbitmq import RabbitMQBroker
 from app.models import User
 from app.schemas.enums import UserRole
-from app.schemas.order import OrderCreate, OrderRead, OrderEventResponse
+from app.schemas.order import OrderCreate, OrderEventResponse, OrderRead
 from app.services.order_service import OrderService
 
 logger = logging.getLogger(__name__)
