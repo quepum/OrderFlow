@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Create shared clients on startup and close them on shutdown."""
     app.state.redis = create_redis_client()
 
     broker = RabbitMQBroker()

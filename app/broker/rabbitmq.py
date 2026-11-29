@@ -19,6 +19,7 @@ class RabbitMQBroker:
         self._channel: Any = None
 
     async def connect(self) -> None:
+        """Connect to RabbitMQ and declare the durable order queue."""
         try:
             import aio_pika
         except ImportError as exc:
@@ -32,6 +33,7 @@ class RabbitMQBroker:
         await self._channel.declare_queue(ORDER_CREATED_QUEUE, durable=True)
 
     async def close(self) -> None:
+        """Close the RabbitMQ connection and reset state."""
         if self._connection is not None:
             await self._connection.close()
             self._connection = None
@@ -39,9 +41,11 @@ class RabbitMQBroker:
 
     @property
     def is_connected(self) -> bool:
+        """Return True when the broker has an active channel."""
         return self._channel is not None
 
     async def publish_order_created(self, order_id: int) -> None:
+        """Publish a persistent order.created message."""
         if self._channel is None:
             raise RuntimeError("RabbitMQ is not connected")
 

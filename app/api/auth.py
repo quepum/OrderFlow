@@ -19,6 +19,7 @@ async def register(
     request: RegisterRequest,
     service: AuthService = Depends(get_auth_service),
 ) -> UserResponse:
+    """Register a new courier account."""
     user = await service.register(email=request.email, password=request.password)
     return UserResponse.model_validate(user)
 
@@ -32,6 +33,7 @@ async def login(
     form: OAuth2PasswordRequestForm = Depends(),
     service: AuthService = Depends(get_auth_service),
 ) -> TokenResponse:
+    """Authenticate credentials and return a JWT access token."""
     user = await service.authenticate(email=form.username, password=form.password)
     token = await service.create_token(user)
     return TokenResponse(access_token=token)
@@ -43,4 +45,5 @@ async def login(
     status_code=status.HTTP_200_OK,
 )
 async def get_me(current_user: User = Depends(get_current_user)) -> UserResponse:
+    """Return the currently authenticated user."""
     return UserResponse.model_validate(current_user)

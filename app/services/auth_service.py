@@ -9,10 +9,12 @@ from app.schemas.enums import CourierStatus, UserRole
 
 
 class AuthService:
+    """Registration, login and token issuance."""
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
     async def register(self, email: str, password: str) -> User:
+        """Create a courier user, courier profile and commit."""
         user = await user_repo.get_by_email(self.session, email)
         if user:
             raise ConflictError("User with this email already exists")
@@ -34,6 +36,7 @@ class AuthService:
         return created_user
 
     async def authenticate(self, email: str, password: str) -> User:
+        """Verify credentials and return an active user."""
         user = await user_repo.get_by_email(self.session, email)
         if user is None or not verify_password(password, user.hashed_password):
             raise AuthenticationError("Invalid email or password")
@@ -42,4 +45,5 @@ class AuthService:
         return user
 
     async def create_token(self, user: User) -> str:
+        """Issue a JWT for a user."""
         return create_access_token(str(user.id))

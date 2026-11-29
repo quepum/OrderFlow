@@ -20,6 +20,7 @@ from app.schemas.enums import UserRole
 
 
 def parse_args() -> argparse.Namespace:
+    """Parse command-line arguments for admin creation."""
     parser = argparse.ArgumentParser(description="Create an OrderFlow admin user.")
     parser.add_argument("--email", required=True, help="Admin email")
     parser.add_argument(
@@ -31,6 +32,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def resolve_password(args: argparse.Namespace) -> str:
+    """Resolve the admin password from arguments, env, or a prompt."""
     password = args.password or os.getenv("ADMIN_PASSWORD")
 
     if not password:
@@ -46,6 +48,7 @@ def resolve_password(args: argparse.Namespace) -> str:
 
 
 async def create_admin(email: str, password: str) -> None:
+    """Create an admin user if the email is not registered yet."""
     async with SessionLocal() as session:
         existing = await user_repo.get_by_email(session, email)
         if existing is not None:
@@ -68,6 +71,7 @@ async def create_admin(email: str, password: str) -> None:
 
 
 def main() -> None:
+    """Run the admin bootstrap command."""
     args = parse_args()
     password = resolve_password(args)
     asyncio.run(create_admin(args.email, password))

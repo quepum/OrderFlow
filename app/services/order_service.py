@@ -20,6 +20,7 @@ from app.services.state_machine import ensure_transition
 
 
 class OrderService:
+    """Order lifecycle, assignment and event history."""
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
@@ -54,21 +55,26 @@ class OrderService:
         return courier
 
     async def create(self, title: str) -> Order:
+        """Create an order and its order_created event."""
         order = await order_repo.create(self.session, title)
         await self._add_event(order.id, OrderEventType.order_created)
         return await self._commit_and_refresh(order)
 
     async def get_by_id(self, order_id: int) -> Order:
+        """Return an order or raise NotFoundError."""
         return await self._get_order(order_id)
 
     async def get_all(self) -> list[Order]:
+        """Return all orders."""
         return await order_repo.get_all(self.session)
 
     async def get_my_orders(self, user_id: int) -> list[Order]:
+        """Return orders assigned to the current courier."""
         courier = await self._get_current_courier(user_id)
         return await order_repo.get_by_courier_id(self.session, courier.id)
 
     async def get_events(self, order_id: int) -> list[OrderEvent]:
+        """Return order events after checking the order exists."""
         await self._get_order(order_id)
         return await event_repo.list_by_order(self.session, order_id)
 
@@ -77,6 +83,7 @@ class OrderService:
         order_id: int,
         redis: Redis | None = None,
     ) -> Order:
+        """Assign an online courier under row locks."""
         order = await order_repo.get_by_id_for_update(self.session, order_id)
         if order is None:
             raise NotFoundError("Order not found")
@@ -146,6 +153,7 @@ class OrderService:
                     pass
 
     async def accept(self, order_id: int, user_id: int) -> Order:
+        """Accept an order assigned to the current courier."""
         order = await self._get_order(order_id)
         courier = await self._get_current_courier(user_id)
 
@@ -159,6 +167,7 @@ class OrderService:
         return await self._commit_and_refresh(order)
 
     async def complete(self, order_id: int, user_id: int) -> Order:
+        """Complete the current courier's order."""
         order = await self._get_order(order_id)
         courier = await self._get_current_courier(user_id)
 
@@ -177,6 +186,7 @@ class OrderService:
         return await self._commit_and_refresh(order)
 
     async def cancel(self, order_id: int) -> Order:
+        """Cancel an order and release its courier."""
         order = await self._get_order(order_id)
         ensure_transition(order.status, OrderStatus.cancelled)
 

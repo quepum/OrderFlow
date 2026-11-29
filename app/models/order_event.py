@@ -8,6 +8,7 @@ from app.models.base import Base
 
 
 class OrderEvent(Base):
+    """Audit event recording an order change."""
     __tablename__ = "order_events"
 
     id: Mapped[int] = mapped_column(primary_key=True)

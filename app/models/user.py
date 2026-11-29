@@ -5,6 +5,7 @@ from app.models.base import Base
 
 
 class User(Base):
+    """Application user with role and password hash."""
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)

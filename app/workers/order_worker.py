@@ -21,6 +21,7 @@ async def handle_message(
     message: AbstractIncomingMessage,
     redis: Redis,
 ) -> None:
+    """Process one order.created message and assign the order."""
     async with message.process(requeue=False):
         event = OrderCreatedEvent.model_validate_json(message.body)
 
@@ -56,6 +57,7 @@ async def handle_message(
 
 
 async def main() -> None:
+    """Run the RabbitMQ consumer until interrupted."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",

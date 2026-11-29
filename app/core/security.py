@@ -11,9 +11,11 @@ from app.core.exceptions import AuthenticationError
 password_hash = PasswordHash.recommended()
 
 def hash_password(password: str) -> str:
+    """Hash a plaintext password with argon2."""
     return password_hash.hash(password)
 
 def verify_password(password: str, hashed_password: str) -> bool:
+    """Check a plaintext password against its hash."""
     try:
         result = password_hash.verify(password, hashed_password)
         return result
@@ -21,6 +23,7 @@ def verify_password(password: str, hashed_password: str) -> bool:
         return False
 
 def create_access_token(subject: str | int, expires_delta: timedelta | None = None) -> str:
+    """Create a signed JWT access token."""
     now = datetime.now(UTC)
     if expires_delta:
         expire = expires_delta + now
@@ -31,6 +34,7 @@ def create_access_token(subject: str | int, expires_delta: timedelta | None = No
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 def decode_access_token(token: str) -> dict[str, Any]:
+    """Validate a JWT and return its payload."""
     try:
         payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm], options={"require": ["exp", "sub"]})
         return payload

@@ -5,6 +5,7 @@ from app.models.base import Base
 
 
 class Courier(Base):
+    """Courier profile linked to a user account."""
     __tablename__ = 'couriers'
     __table_args__ = (
         CheckConstraint("status IN ('available', 'busy', 'offline')", name="ck_courier_status"),

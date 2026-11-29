@@ -22,6 +22,7 @@ async def create(
         _: User = Depends(require_role(UserRole.admin, UserRole.manager)),
         broker: RabbitMQBroker | None = Depends(get_broker),
 ) -> OrderRead:
+    """Create an order and publish order.created."""
     order = await service.create(order_data.title)
 
     if broker is None:
@@ -46,6 +47,7 @@ async def get_all(
         service: OrderService = Depends(get_order_service),
         _: User = Depends(require_role(UserRole.admin, UserRole.manager))
 ) -> list[OrderRead]:
+    """Return all orders."""
     orders_lst = await service.get_all()
     return [OrderRead.model_validate(order) for order in orders_lst]
 
@@ -54,6 +56,7 @@ async def get_my(
         service: OrderService = Depends(get_order_service),
         current_user: User = Depends(require_role(UserRole.courier))
 ) -> list[OrderRead]:
+    """Return orders assigned to the current courier."""
     orders_lst = await service.get_my_orders(current_user.id)
     return [OrderRead.model_validate(order) for order in orders_lst]
 
@@ -63,6 +66,7 @@ async def get_by_id(
         service: OrderService = Depends(get_order_service),
         _: User = Depends(require_role(UserRole.admin, UserRole.manager))
 ) -> OrderRead:
+    """Return an order by id."""
     order = await service.get_by_id(order_id)
     return OrderRead.model_validate(order)
 
@@ -74,6 +78,7 @@ async def assign(
         _: User = Depends(require_role(UserRole.manager, UserRole.admin)),
         redis: Redis = Depends(get_redis),
 ) -> OrderRead:
+    """Assign an available online courier to an order."""
     order = await service.assign(order_id, redis)
     return OrderRead.model_validate(order)
 
@@ -84,6 +89,7 @@ async def complete(
         service: OrderService = Depends(get_order_service),
         current_user: User = Depends(require_role(UserRole.courier))
 ) -> OrderRead:
+    """Complete an order assigned to the current courier."""
     order = await service.complete(order_id, current_user.id)
     return OrderRead.model_validate(order)
 
@@ -94,6 +100,7 @@ async def cancel(
         service: OrderService = Depends(get_order_service),
         _: User = Depends(require_role(UserRole.manager, UserRole.admin))
 ) -> OrderRead:
+    """Cancel an order."""
     order = await service.cancel(order_id)
     return OrderRead.model_validate(order)
 
@@ -104,6 +111,7 @@ async def accept(
         service: OrderService = Depends(get_order_service),
         current_user: User = Depends(require_role(UserRole.courier))
 ) -> OrderRead:
+    """Accept an order assigned to the current courier."""
     order = await service.accept(order_id, current_user.id)
     return OrderRead.model_validate(order)
 
@@ -114,5 +122,6 @@ async def get_events(
         service: OrderService = Depends(get_order_service),
         _: User = Depends(require_role(UserRole.admin, UserRole.manager))
 ) -> list[OrderEventResponse]:
+    """Return the event history of an order."""
     events = await service.get_events(order_id)
     return [OrderEventResponse.model_validate(e) for e in events]

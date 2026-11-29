@@ -16,10 +16,12 @@ return 0
 
 
 def courier_online_key(courier_id: int) -> str:
+    """Return the Redis key for a courier's online flag."""
     return f"courier:{courier_id}:online"
 
 
 def courier_lock_key(courier_id: int) -> str:
+    """Return the Redis key for a courier lock."""
     return f"lock:courier:{courier_id}"
 
 

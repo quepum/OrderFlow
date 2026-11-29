@@ -5,6 +5,7 @@ from app.models.base import Base
 
 
 class Order(Base):
+    """Order with lifecycle state and optional courier."""
     __tablename__ = "orders"
     __table_args__ = (
         CheckConstraint("status IN ('created', 'assigned', 'cancelled', 'completed', 'accepted', 'searching_courier')", name="ck_order_status"),

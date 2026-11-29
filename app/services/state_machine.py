@@ -15,6 +15,7 @@ def ensure_transition(
     current: str | OrderStatus,
     target: str | OrderStatus,
 ) -> None:
+    """Raise if a status change is not allowed."""
     current_status = OrderStatus(current)
     target_status = OrderStatus(target)
 
