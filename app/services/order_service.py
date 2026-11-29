@@ -1,7 +1,9 @@
+from idlelib.window import add_windows_to_menu
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import ConflictError, NotFoundError
-from app.models import Order
+from app.core.exceptions import ConflictError, NotFoundError, ForbiddenError
+from app.models import Courier, Order, OrderEvent
 from app.repositories import courier as courier_repo
 from app.repositories import order as order_repo
 from app.repositories import order_event as event_repo
@@ -37,6 +39,12 @@ class OrderService:
         await self.session.refresh(order)
         return order
 
+    async def _get_current_courier(self, user_id: int) -> Courier:
+        courier = await courier_repo.get_by_user_id(self.session, user_id)
+        if courier is None:
+            raise ForbiddenError("User is not a courier")
+        return courier
+
     async def create(self, title: str) -> Order:
         order = await order_repo.create(self.session, title)
         await self._add_event(order.id, OrderEventType.order_created)
@@ -48,7 +56,11 @@ class OrderService:
     async def get_all(self) -> list[Order]:
         return await order_repo.get_all(self.session)
 
-    async def get_events(self, order_id: int):
+    async def get_my_orders(self, user_id: int) -> list[Order]:
+        courier = await self._get_current_courier(user_id)
+        return await order_repo.get_by_courier_id(self.session, courier.id)
+
+    async def get_events(self, order_id: int) -> list[OrderEvent]:
         await self._get_order(order_id)
         return await event_repo.list_by_order(self.session, order_id)
 
@@ -72,7 +84,7 @@ class OrderService:
             order.status = OrderStatus.searching_courier.value
             await self._add_event(order.id, OrderEventType.search_started)
 
-        ensure_transition(order.status, OrderStatus.assigned)
+        ensure_transition(current=order.status, target=OrderStatus.assigned)
         order.status = OrderStatus.assigned.value
         order.courier_id = courier.id
         courier.status = CourierStatus.busy.value
@@ -84,22 +96,32 @@ class OrderService:
         )
         return await self._commit_and_refresh(order)
 
-    async def accept(self, order_id: int) -> Order:
+    async def accept(self, order_id: int, user_id: int) -> Order:
         order = await self._get_order(order_id)
+        courier = await self._get_current_courier(user_id)
+
+        if order.courier_id != courier.id:
+            raise ForbiddenError("Order is not assigned to this courier")
+
         ensure_transition(order.status, OrderStatus.accepted)
 
         order.status = OrderStatus.accepted.value
         await self._add_event(order.id, OrderEventType.order_accepted)
         return await self._commit_and_refresh(order)
 
-    async def complete(self, order_id: int) -> Order:
+    async def complete(self, order_id: int, user_id: int) -> Order:
         order = await self._get_order(order_id)
+        courier = await self._get_current_courier(user_id)
+
+        if order.courier_id != courier.id:
+            raise ForbiddenError("Order is not assigned to this courier")
+
         ensure_transition(order.status, OrderStatus.completed)
 
         if order.courier_id is not None:
-            courier = await courier_repo.get_by_id(self.session, order.courier_id)
-            if courier is not None:
-                courier.status = CourierStatus.available.value
+            assigned_courier = await courier_repo.get_by_id(self.session, order.courier_id)
+            if assigned_courier is not None:
+                assigned_courier.status = CourierStatus.available.value
 
         order.status = OrderStatus.completed.value
         await self._add_event(order.id, OrderEventType.order_completed)
@@ -118,3 +140,4 @@ class OrderService:
         order.status = OrderStatus.cancelled.value
         await self._add_event(order.id, OrderEventType.order_cancelled)
         return await self._commit_and_refresh(order)
+

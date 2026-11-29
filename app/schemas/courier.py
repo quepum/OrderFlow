@@ -1,5 +1,4 @@
-from pydantic import BaseModel, Field
-from pydantic.v1 import ConfigDict
+from pydantic import BaseModel, Field, ConfigDict
 
 from app.schemas.enums import CourierStatus
 

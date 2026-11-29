@@ -21,3 +21,8 @@ class OrderEventType(str, Enum):
     order_accepted = "order_accepted"
     order_completed = "order_completed"
     order_cancelled = "order_cancelled"
+
+class UserRole(str, Enum):
+    admin = "admin"
+    manager = "manager"
+    courier = "courier"

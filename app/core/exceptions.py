@@ -9,3 +9,9 @@ class ConflictError(DomainError):
 
 class InvalidTransitionError(ConflictError):
     ...
+
+class AuthenticationError(DomainError):
+    ...
+
+class ForbiddenError(DomainError):
+    ...
