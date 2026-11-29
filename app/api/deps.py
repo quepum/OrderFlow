@@ -3,6 +3,7 @@ from fastapi.security import OAuth2PasswordBearer
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.broker.rabbitmq import RabbitMQBroker
 from app.core.exceptions import AuthenticationError, ForbiddenError
 from app.core.security import decode_access_token
 from app.db import get_session
@@ -28,6 +29,10 @@ def get_auth_service(session: AsyncSession = Depends(get_session)) -> AuthServic
 
 def get_redis(request: Request) -> Redis:
     return request.app.state.redis
+
+
+def get_broker(request: Request) -> RabbitMQBroker | None:
+    return request.app.state.broker
 
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")

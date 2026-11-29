@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 import uvicorn
@@ -7,16 +8,32 @@ from app.api.auth import auth_router, users_router
 from app.api.couriers import router as courier_router
 from app.api.health import router as health_router
 from app.api.orders import router as order_router
+from app.broker.rabbitmq import RabbitMQBroker
 from app.core.exception_handlers import register_exception_handlers
 from app.core.redis import create_redis_client
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.redis = create_redis_client()
+
+    broker = RabbitMQBroker()
+    try:
+        await broker.connect()
+        app.state.broker = broker
+    except Exception as exc:
+        # RabbitMQ is optional for the rest of the API. If it is down,
+        # orders are still created; the event is skipped until stage 10.
+        logger.warning("RabbitMQ is unavailable: %s", exc)
+        app.state.broker = None
+
     try:
         yield
     finally:
+        if app.state.broker is not None:
+            await app.state.broker.close()
         await app.state.redis.aclose()
 
 

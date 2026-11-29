@@ -1,11 +1,16 @@
+import logging
+
 from fastapi import APIRouter, status, Depends
 from redis.asyncio import Redis
 
-from app.api.deps import get_order_service, get_redis, require_role
+from app.api.deps import get_broker, get_order_service, get_redis, require_role
+from app.broker.rabbitmq import RabbitMQBroker
 from app.models import User
 from app.schemas.enums import UserRole
 from app.schemas.order import OrderCreate, OrderRead, OrderEventResponse
 from app.services.order_service import OrderService
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
@@ -14,9 +19,25 @@ router = APIRouter(prefix="/orders", tags=["orders"])
 async def create(
         order_data: OrderCreate,
         service: OrderService = Depends(get_order_service),
-        _: User = Depends(require_role(UserRole.admin, UserRole.manager))
+        _: User = Depends(require_role(UserRole.admin, UserRole.manager)),
+        broker: RabbitMQBroker | None = Depends(get_broker),
 ) -> OrderRead:
     order = await service.create(order_data.title)
+
+    if broker is None:
+        logger.warning(
+            "RabbitMQ is unavailable; order.created for order %s was not published",
+            order.id,
+        )
+    else:
+        try:
+            await broker.publish_order_created(order.id)
+        except Exception:
+            logger.exception(
+                "Failed to publish order.created for order %s",
+                order.id,
+            )
+
     return OrderRead.model_validate(order)
 
 
